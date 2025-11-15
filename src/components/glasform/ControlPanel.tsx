@@ -65,6 +65,15 @@ export default function ControlPanel({
     }
   };
 
+  const handleElementHeightChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (selectedElement) {
+        const value = Number(e.target.value);
+        if (!isNaN(value)) {
+            updateElement(selectedElement.id, { height: value });
+        }
+    }
+  };
+
 
   return (
     <SidebarContent className="p-0">
@@ -127,7 +136,7 @@ export default function ControlPanel({
                     </div>
                     <div>
                     <Label htmlFor="element-height">Height (cm)</Label>
-                    <Input id="element-height" type="number" value={selectedElement.height} readOnly disabled />
+                    <Input id="element-height" type="number" value={selectedElement.height} onChange={handleElementHeightChange} />
                     </div>
                 </div>
                 ) : (
