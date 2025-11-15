@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useRef } from "react";
@@ -16,6 +17,38 @@ const ThreeScene = ({ design, onElementSelect, selectedElementId }: ThreeScenePr
   const sceneRef = useRef<THREE.Scene>();
   const cameraRef = useRef<THREE.PerspectiveCamera>();
   const rendererRef = useRef<THREE.WebGLRenderer>();
+
+  // Helper function to create text sprites
+  const createTextSprite = (message: string, parameters: any = {}) => {
+    const fontface = parameters.fontface || 'Arial';
+    const fontsize = parameters.fontsize || 18;
+    const borderThickness = parameters.borderThickness || 4;
+    const borderColor = parameters.borderColor || { r:0, g:0, b:0, a:1.0 };
+    const backgroundColor = parameters.backgroundColor || { r:255, g:255, b:255, a:1.0 };
+
+    const canvas = document.createElement('canvas');
+    const context = canvas.getContext('2d');
+    if (!context) return new THREE.Sprite();
+
+    context.font = `Bold ${fontsize}px ${fontface}`;
+    const metrics = context.measureText(message);
+    const textWidth = metrics.width;
+
+    context.fillStyle   = `rgba(${backgroundColor.r}, ${backgroundColor.g}, ${backgroundColor.b}, ${backgroundColor.a})`;
+    context.strokeStyle = `rgba(${borderColor.r}, ${borderColor.g}, ${borderColor.b}, ${borderColor.a})`;
+    context.lineWidth = borderThickness;
+    
+    context.fillStyle = "rgba(0, 0, 0, 1.0)";
+    context.fillText( message, borderThickness, fontsize + borderThickness);
+
+    const texture = new THREE.Texture(canvas);
+    texture.needsUpdate = true;
+
+    const spriteMaterial = new THREE.SpriteMaterial({ map: texture });
+    const sprite = new THREE.Sprite(spriteMaterial);
+    sprite.scale.set(100, 50, 1.0);
+    return sprite;
+  };
 
   useEffect(() => {
     if (!mountRef.current || rendererRef.current) return;
@@ -133,7 +166,7 @@ const ThreeScene = ({ design, onElementSelect, selectedElementId }: ThreeScenePr
     if (!scene) return;
 
     // Clear previous objects
-    const objectsToRemove = scene.children.filter((child: THREE.Object3D) => child.userData.isPartitionElement);
+    const objectsToRemove = scene.children.filter((child: THREE.Object3D) => child.userData.isPartitionElement || child.userData.isDimension);
     objectsToRemove.forEach((child: THREE.Object3D) => scene.remove(child));
 
     const getGlassMaterial = () => {
@@ -194,9 +227,73 @@ const ThreeScene = ({ design, onElementSelect, selectedElementId }: ThreeScenePr
         currentX += element.width;
     });
 
+    // Add dimensions
+    const dimGroup = new THREE.Group();
+    dimGroup.userData.isDimension = true;
+    const dimMaterial = new THREE.LineBasicMaterial({ color: 0x333333 });
+    const yOffset = -30;
+    const xOffset = -20;
+    const tickSize = 10;
+
+    // Width dimension
+    const widthLinePoints = [
+      new THREE.Vector3(-design.overallWidth/2, yOffset, 0),
+      new THREE.Vector3(design.overallWidth/2, yOffset, 0),
+    ];
+    const widthLineGeom = new THREE.BufferGeometry().setFromPoints(widthLinePoints);
+    const widthLine = new THREE.Line(widthLineGeom, dimMaterial);
+    dimGroup.add(widthLine);
+
+    const widthTick1 = new THREE.Line(new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(-design.overallWidth/2, yOffset - tickSize/2, 0),
+        new THREE.Vector3(-design.overallWidth/2, yOffset + tickSize/2, 0),
+    ]), dimMaterial);
+    dimGroup.add(widthTick1);
+
+    const widthTick2 = new THREE.Line(new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(design.overallWidth/2, yOffset - tickSize/2, 0),
+        new THREE.Vector3(design.overallWidth/2, yOffset + tickSize/2, 0),
+    ]), dimMaterial);
+    dimGroup.add(widthTick2);
+    
+    const widthLabel = createTextSprite(`${design.overallWidth} cm`, { fontsize: 24 });
+    widthLabel.position.set(0, yOffset - 30, 0);
+    dimGroup.add(widthLabel);
+
+
+    // Height dimension
+    const heightLinePoints = [
+        new THREE.Vector3(-design.overallWidth/2 + xOffset, 0, 0),
+        new THREE.Vector3(-design.overallWidth/2 + xOffset, design.overallHeight, 0),
+    ];
+    const heightLineGeom = new THREE.BufferGeometry().setFromPoints(heightLinePoints);
+    const heightLine = new THREE.Line(heightLineGeom, dimMaterial);
+    dimGroup.add(heightLine);
+
+    const heightTick1 = new THREE.Line(new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(-design.overallWidth/2 + xOffset - tickSize/2, 0, 0),
+        new THREE.Vector3(-design.overallWidth/2 + xOffset + tickSize/2, 0, 0),
+    ]), dimMaterial);
+    dimGroup.add(heightTick1);
+    
+    const heightTick2 = new THREE.Line(new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(-design.overallWidth/2 + xOffset - tickSize/2, design.overallHeight, 0),
+        new THREE.Vector3(-design.overallWidth/2 + xOffset + tickSize/2, design.overallHeight, 0),
+    ]), dimMaterial);
+    dimGroup.add(heightTick2);
+
+    const heightLabel = createTextSprite(`${design.overallHeight} cm`, { fontsize: 24 });
+    heightLabel.position.set(-design.overallWidth/2 + xOffset - 60, design.overallHeight/2, 0);
+    dimGroup.add(heightLabel);
+    
+    scene.add(dimGroup);
+
+
   }, [design, selectedElementId]);
 
   return <div ref={mountRef} className="h-full w-full" />;
 };
 
 export default ThreeScene;
+
+    
